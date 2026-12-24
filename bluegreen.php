@@ -193,3 +193,16 @@ after('deploy:failed', 'deploy:unlock');
 before('rollback', 'deploy:lock');
 after('rollback', 'deploy:unlock');
 fail('rollback', 'deploy:unlock');
+
+/*
+ * Deployer 8 bug: the master listens on 127.0.0.1, but workers connect to "localhost", which curl tries as ::1
+ * first. If another program (e.g. NFS) listens on the same port on IPv6, the task fails with "Connection reset
+ * by peer" or "Empty reply from server". WorkerCommand calls define() unqualified, so this function shadows it.
+ */
+
+namespace Deployer\Command;
+
+function define(string $name, mixed $value): bool
+{
+    return \define($name, $name === 'MASTER_ENDPOINT' ? str_replace('//localhost:', '//127.0.0.1:', $value) : $value);
+}

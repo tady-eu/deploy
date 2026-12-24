@@ -26,3 +26,9 @@ host('test')
     ->setSshArguments(['-o StrictHostKeyChecking=no', '-o UserKnownHostsFile=/dev/null', '-o LogLevel=ERROR'])
     ->set('deploy_path', '/srv/apps/fixture')
     ->set('branch', 'main');
+
+task('test:endpoint', function () {
+    if (!str_starts_with(MASTER_ENDPOINT, 'http://127.0.0.1:')) {
+        throw new \RuntimeException('Worker connects to ' . MASTER_ENDPOINT);
+    }
+});

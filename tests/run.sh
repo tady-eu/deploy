@@ -86,6 +86,8 @@ docker exec $NAME sh -c "docker ps -aq | xargs -r docker rm -f; docker network p
 pass "server up"
 
 # --- drills
+dep test:endpoint || fail "D0 workers must reach the master over IPv4"
+pass "D0 workers reach the master over IPv4"
 push t1
 dep bg:edge || fail "D0 bg:edge"
 assert_eq "$(docker exec $NAME curl -s -o /dev/null -w '%{http_code}' 127.0.0.1:10030/)" 503 "D0 edge without release answers 503"
