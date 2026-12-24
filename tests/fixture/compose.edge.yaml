@@ -1,0 +1,14 @@
+# Permanent edge stack, copied to {{deploy_path}}/edge by bg:edge.
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:10030:80"]
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ..:/app:ro
+    # Hides secrets and the repo mirror from nginx. Both dirs must exist on the host (bg:edge creates them).
+    tmpfs: [/app/shared, /app/.dep]
+    networks: [edge]
+networks:
+  edge: { name: fixture_edge }

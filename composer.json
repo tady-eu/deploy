@@ -1,0 +1,8 @@
+{
+    "name": "tady-eu/deploy",
+    "description": "Blue/green Docker Compose deploy recipe for Deployer",
+    "license": "MIT",
+    "require": {
+        "deployer/deployer": "^8.0"
+    }
+}

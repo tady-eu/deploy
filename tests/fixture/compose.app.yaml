@@ -1,0 +1,20 @@
+# One project per release: BG_RELEASE and BG_IMAGE come from bluegreen.php.
+services:
+  app:
+    build: .
+    image: ${BG_IMAGE}:${BG_RELEASE}
+    environment: [BG_RELEASE]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /srv/app/healthy && SCRIPT_NAME=/ping SCRIPT_FILENAME=/ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q pong"]
+      interval: 1s
+      retries: 5
+    networks:
+      edge: { aliases: ["app-r${BG_RELEASE}"] }
+  worker:
+    image: ${BG_IMAGE}:${BG_RELEASE}
+    command: ["sh", "-c", "trap 'exit 0' TERM; while :; do sleep 1; done"]
+    restart: unless-stopped
+    networks: [edge]
+networks:
+  edge: { external: true, name: fixture_edge }

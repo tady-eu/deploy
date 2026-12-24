@@ -1,0 +1,54 @@
+# What the app has to provide. Split into two files in the app root and replace "myapp"
+# with `application` from deploy.php.
+#
+# Also needed:
+#   Dockerfile               copies the app code into the image
+#   .dockerignore            see README.md
+#   docker/nginx/nginx.conf  http { include /app/current/.bg/*.conf; }
+#   docker/nginx/site.conf   server block: root /app/releases/$bg_release/public, fastcgi_pass app_backend
+# Complete working app: tests/fixture in https://github.com/tady-eu/deploy
+
+# ---------------------------------------------------------------- compose.app.yaml
+# One project per release (myapp-r1, myapp-r2, ...). BG_RELEASE and BG_IMAGE are set by the deploy.
+# No published ports and no container_name: two releases run side by side during the switch.
+services:
+  app: # bg_web
+    build: .
+    image: ${BG_IMAGE}:${BG_RELEASE}
+    restart: unless-stopped
+    env_file: [.env.prod.local] # from shared_files in deploy.php
+    # Required: nginx switches only once this passes. This one needs cgi-fcgi in the image
+    # and ping.path = /ping in the php-fpm pool.
+    healthcheck:
+      test: ["CMD-SHELL", "SCRIPT_NAME=/ping SCRIPT_FILENAME=/ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q pong"]
+      interval: 2s
+      retries: 15
+    networks:
+      edge: { aliases: ["app-r${BG_RELEASE}"] } # nginx finds the release by this name
+
+  worker: # bg_workers: started only after the previous release is down
+    image: ${BG_IMAGE}:${BG_RELEASE}
+    command: bin/console messenger:consume async --time-limit=3600
+    restart: unless-stopped
+    env_file: [.env.prod.local]
+    networks: [edge]
+
+networks:
+  edge: { external: true, name: myapp_edge }
+
+---
+# --------------------------------------------------------------- compose.edge.yaml
+# Permanent stack, created by `dep bg:edge` and not touched by deploys. The database belongs here too.
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:10030:80"]
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ..:/app:ro
+    tmpfs: [/app/shared, /app/.dep] # hides secrets and the repo mirror from nginx
+    networks: [edge]
+
+networks:
+  edge: { name: myapp_edge }
